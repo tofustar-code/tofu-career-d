@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>얼마나 통할까? 성격 차이 이해 &amp; 존중 미니게임</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Gaegu -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Tone.js for gentle sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Supabase: GitHub Pages 정적 호스팅 + 클라우드 DB -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+            hand: ['"Gaegu"', 'cursive'],
+          },
+          colors: {
+            sage: {
+              50: '#f4f7f5',
+              100: '#e6ede9',
+              200: '#cddbd2',
+              600: '#587264',
+              700: '#455b4f',
+            },
+            mutedrose: {
+              50: '#faf5f5',
+              100: '#f3e6e7',
+              200: '#e5ced1',
+              500: '#a86b72',
+              600: '#8f555c',
+            },
+            stonebg: {
+              50: '#f8f7f4',
+              100: '#efede8',
+              200: '#e3e0d8',
+            },
+            rail: {
+              900: '#25282c',
+              800: '#32363c',
+              700: '#41464e',
+            }
+          },
+          boxShadow: {
+            'soft': '0 10px 28px -12px rgba(37, 40, 44, 0.14)',
+            'card': '0 4px 16px -4px rgba(37, 40, 44, 0.06)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f8f7f4;
+      color: #2b2f36;
+      overflow-x: hidden;
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #efede8;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c8cfd6;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9aa3ad;
+    }
+
+    /* 애니메이션 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.97) translateY(5px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes heartRise {
+      0% { opacity: 0.95; transform: translateY(0) scale(0.8) rotate(0deg); }
+      100% { opacity: 0; transform: translateY(-75px) scale(1.2) rotate(12deg); }
+    }
+
+    .animate-float {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .floating-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      animation: heartRise 1.05s ease-out forwards;
+    }
+
+    /* 카드 뒤집기 */
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-stonebg-50 text-slate-800">
+
+  <!-- 모바일 / 스마트패드 상단 바 -->
+  <header class="lg:hidden sticky top-0 z-40 flex items-center justify-between bg-rail-900 text-stonebg-50 px-3.5 sm:px-5 py-2.5 shadow-md">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="mobile-menu-btn" aria-label="메뉴 열기" class="p-2 rounded-xl bg-rail-800 hover:bg-rail-700 transition shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      <div class="flex items-center gap-2 truncate">
+        <span class="text-base shrink-0">🌿</span>
+        <span class="font-bold text-sm sm:text-base tracking-tight truncate">얼마나 통할까? 성격·존중 퀴즈</span>
+      </div>
+    </div>
+    <button id="sound-toggle-mobile" class="px-2.5 py-1.5 rounded-full bg-rail-800 text-xs font-medium hover:bg-rail-700 transition shrink-0">
+      🔊 소리 ON
+    </button>
+  </header>
+
+  <!-- 모바일 / 스마트패드 드로어 오버레이 -->
+  <div id="mobile-drawer-backdrop" class="fixed inset-0 bg-black/45 z-40 hidden lg:hidden"></div>
+
+  <!-- 좌측 다크 내비게이션 레일 (PC 고정, 모바일/태블릿 드로어) -->
+  <aside id="sidebar-rail" class="fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-50 w-24 bg-rail-900 text-slate-300 flex flex-col items-center py-4 px-1.5 select-none transform -translate-x-full lg:translate-x-0 transition-transform duration-300 shrink-0 shadow-xl">
+    <div class="mb-4 flex flex-col items-center">
+      <div class="w-11 h-11 rounded-2xl bg-sage-600 flex items-center justify-center text-white font-black text-sm shadow-sm mb-1">
+        존중
+      </div>
+      <span class="text-[10px] font-bold text-sage-200 tracking-tight">성격·공감랩</span>
+    </div>
+
+    <nav class="flex-1 w-full flex flex-col items-center gap-1.5 overflow-y-auto pb-2" aria-label="사이드 내비게이션">
+      <button data-rail="chat" class="rail-item w-full py-2 px-1 rounded-2xl flex flex-col items-center gap-1 hover:bg-rail-800 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+        </svg>
+        <span class="text-[11px] font-medium">소통톡</span>
+      </button>
+
+      <button data-rail="explore" class="rail-item w-full py-2 px-1 rounded-2xl flex flex-col items-center gap-1 hover:bg-rail-800 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/>
+        </svg>
+        <span class="text-[11px] font-medium">다름탐험</span>
+      </button>
+
+      <button data-rail="friends" class="rail-item w-full py-2 px-1 rounded-2xl flex flex-col items-center gap-1 hover:bg-rail-800 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+        </svg>
+        <span class="text-[11px] font-medium">반짝친구</span>
+      </button>
+
+      <button data-rail="archive" class="rail-item w-full py-2 px-1 rounded-2xl flex flex-col items-center gap-1 hover:bg-rail-800 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+        </svg>
+        <span class="text-[11px] font-medium">존중보관함</span>
+      </button>
+
+      <button data-rail="profile" class="rail-item w-full py-2 px-1 rounded-2xl flex flex-col items-center gap-1 hover:bg-rail-800 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+        </svg>
+        <span class="text-[11px] font-medium">나의 프로필</span>
+      </button>
+
+      <button data-rail="records" class="rail-item w-full py-2 px-1 rounded-2xl flex flex-col items-center gap-1 hover:bg-rail-800 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        <span class="text-[11px] font-medium">공감기록</span>
+      </button>
+
+      <button id="rail-main-quiz" data-rail="quiz-home" class="rail-item active w-full py-2.5 px-1 rounded-2xl flex flex-col items-center gap-1 bg-sage-600 text-white shadow-sm transition">
+        <span class="text-base leading-none">🌿</span>
+        <span class="text-[10px] font-bold leading-tight text-center">얼마나<br/>통할까?</span>
+      </button>
+    </nav>
+
+    <div class="pt-2 border-t border-rail-800 w-full flex justify-center">
+      <button id="sound-toggle-desktop" class="w-full py-2 px-1 rounded-xl bg-rail-800 hover:bg-rail-700 text-[11px] font-medium text-slate-200 flex flex-col items-center gap-0.5 transition">
+        <span id="sound-icon">🔊</span>
+        <span id="sound-label">효과음 ON</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="flex-1 min-w-0 max-w-6xl mx-auto w-full px-3 sm:px-5 md:px-7 py-4 sm:py-6">
+
+    <!-- 상단 상태 바: 저장/동기화 상태, 누적 공감점수, 닉네임·비밀번호 계정, 존중 카드 -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 bg-white border border-stonebg-200 rounded-2xl px-3.5 sm:px-4 py-2.5 shadow-card">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-sage-100 text-sage-700 font-black text-sm shrink-0">🌱</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs text-sage-700 font-bold">성격 차이 이해 &amp; 존중 미니게임</span>
+            <span id="db-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage-50 text-sage-700 border border-sage-200">
+              ● 이 기기에 저장 중
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">나와 다른 성향을 존중하며 함께 성장하는 따뜻한 모임 공간</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="px-3 py-1.5 rounded-full bg-stonebg-100 border border-stonebg-200 text-slate-700 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🌿</span>
+          <span>누적 공감점수: <strong id="empathy-points-display" class="text-sage-700">0</strong>점</span>
+        </div>
+        <button id="open-account-modal-btn" class="px-3 py-1.5 rounded-full bg-rail-900 hover:bg-rail-800 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1">
+          <span>🔐</span>
+          <span id="current-user-pill">달콤하늘</span>
+        </button>
+        <button id="open-mission-btn" class="px-3.5 py-1.5 rounded-full bg-mutedrose-600 hover:bg-mutedrose-500 text-white text-xs sm:text-sm font-bold shadow-2xs flex items-center gap-1.5 transition transform active:scale-95">
+          <span>🃏</span>
+          <span>오늘의 존중 카드</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 교사 공지 배너 -->
+    <div id="teacher-notice-banner" class="hidden mb-4 rounded-2xl bg-sage-50 border border-sage-200 px-4 py-3 text-xs sm:text-sm text-slate-800 flex items-start gap-2.5">
+      <span class="text-base leading-none mt-0.5">📢</span>
+      <div>
+        <span class="font-black text-sage-700 mr-1.5">[선생님 공지]</span>
+        <span id="teacher-notice-text" class="font-medium"></span>
+      </div>
+    </div>
+
+    <!-- 메인 배너 카드 (톤 다운된 세이지 & 차분한 스톤/로즈 그라데이션) -->
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#587264] via-[#657d70] to-[#8a686d] text-white p-5 sm:p-7 shadow-soft mb-5">
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="max-w-2xl">
+          <span class="inline-block px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-bold mb-2.5 text-stonebg-50">
+            모임 친구 무작위 배정 · 성격 다름 존중 활동
+          </span>
+          <h1 class="text-xl sm:text-3xl font-black tracking-tight flex items-center gap-2 mb-2">
+            <span>🌿</span>
+            <span>얼마나 통할까? 성격 차이 이해 &amp; 존중 미니게임</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-stonebg-100 leading-relaxed">
+            4글자 닉네임과 4자리 비밀번호로 누적 공감점수를 안전하게 지키며, 무작위 배정된 모임 친구와
+            <strong class="text-white underline decoration-white/50">성격 스타일의 차이</strong>를 존중하는 퀴즈와 칭찬 소통을 함께해 보세요.
+          </p>
+        </div>
+
+        <!-- 닉네임(랜덤 또는 4글자 입력) & 4자리 비밀번호 빠른 설정 -->
+        <div class="bg-white/12 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-white/20 shrink-0 w-full lg:w-80">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="player-nickname-input" class="text-[11px] font-bold text-stonebg-100">
+              닉네임 (랜덤 추천 또는 4글자 입력)
+            </label>
+            <button type="button" id="random-nick-btn" class="px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold transition">
+              🎲 랜덤 생성
+            </button>
+          </div>
+          <div class="flex gap-1.5 mb-2">
+            <input id="player-nickname-input" type="text" maxlength="4" placeholder="4글자 닉네임"
+              class="w-full px-3 py-1.5 rounded-xl bg-white text-slate-800 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sage-200" />
+            <input id="player-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="비번4자리"
+              class="w-24 px-2.5 py-1.5 rounded-xl bg-white text-slate-800 text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-sage-200" />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button id="save-nickname-btn" class="flex-1 py-1.5 px-3 rounded-xl bg-rail-900 hover:bg-rail-800 text-white text-xs font-bold transition">
+              저장 · 누적점수 불러오기
+            </button>
+            <span class="text-[11px] text-stonebg-100 font-medium">4자·안전필터</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 캐릭터 & 프로필 스테이지 ('서여진 기본' 버튼 클릭 시 서여진 이미지 자동 등록 + 본인 사진 업로드) -->
+    <section class="bg-white rounded-3xl border border-stonebg-200 shadow-card p-4 sm:p-5 mb-5">
+      <div class="flex flex-col md:flex-row items-center gap-4 sm:gap-6">
+        <!-- 아바타 영역 -->
+        <div class="relative shrink-0 flex flex-col items-center">
+          <button id="character-poke-btn" title="캐릭터를 눌러 인사해 보세요!" class="group relative focus:outline-none">
+            <div class="w-28 h-32 sm:w-32 sm:h-36 rounded-3xl bg-stonebg-50 border border-stonebg-200 flex items-center justify-center overflow-hidden shadow-2xs animate-float transition group-hover:scale-[1.03]">
+              <img
+                id="profile-avatar-img"
+                src="서여진_2.png"
+                alt="서여진 캐릭터"
+                class="w-full h-full object-cover"
+              />
+            </div>
+            <span id="avatar-mode-label" class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sage-100 text-sage-700 text-[11px] font-bold border border-sage-200">
+              기본 캐릭터 · 서여진
+            </span>
+          </button>
+
+          <!-- '서여진 기본' 즉시 등록 버튼 & 본인 사진 업로드 -->
+          <div class="flex items-center gap-1.5 mt-2">
+            <button type="button" id="select-seoyeojin-btn" class="px-2.5 py-1 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-[11px] font-bold transition">
+              서여진 기본
+            </button>
+            <label for="custom-photo-input" class="px-2.5 py-1 rounded-xl bg-stonebg-100 hover:bg-stonebg-200 text-slate-700 border border-stonebg-200 text-[11px] font-bold cursor-pointer transition">
+              📷 내 사진
+            </label>
+            <input id="custom-photo-input" type="file" accept="image/*" class="hidden" />
+          </div>
+        </div>
+
+        <!-- 말풍선 & 동시 접속 친구 무작위 배정 박스 -->
+        <div class="flex-1 w-full space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="avatar-speaker-name" class="text-sm font-black text-slate-800">서여진</span>
+              <span id="character-mood-badge" class="px-2.5 py-0.5 rounded-full bg-stonebg-100 text-slate-700 border border-stonebg-200 text-xs font-bold">
+                다름 존중 가이드
+              </span>
+            </div>
+            <button type="button" id="assign-buddy-btn" class="px-3.5 py-1.5 rounded-full bg-sage-600 hover:bg-sage-700 text-white text-xs font-black shadow-2xs transition transform active:scale-95 flex items-center gap-1.5">
+              <span>🎲</span>
+              <span>접속 모임 친구 무작위 배정</span>
+            </button>
+          </div>
+
+          <div class="bg-stonebg-50 border border-stonebg-200 rounded-2xl p-3.5 sm:p-4">
+            <p id="character-speech" class="text-sm sm:text-base font-medium text-slate-700 leading-relaxed">
+              "안녕! 나는 서여진이야. 우리 모임 친구들은 성격도 취향도 모두 달라. 무작위 배정으로 만난 친구의 성향을 존중하며 퀴즈와 칭찬을 나눠 보자!"
+            </p>
+          </div>
+
+          <!-- 배정된 모임 친구 카드 표시 영역 -->
+          <div id="matched-buddy-card" class="rounded-2xl bg-sage-50/70 border border-sage-200 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full bg-sage-600 text-white font-bold text-xs">배정된 친구</span>
+              <strong id="buddy-nickname-text" class="text-slate-800">아직 배정 전 (버튼을 눌러 매칭해 보세요!)</strong>
+              <span id="buddy-trait-badge" class="px-2 py-0.5 rounded-full bg-white border border-stonebg-200 text-slate-600 text-xs font-medium">
+                성향 탐색 대기
+              </span>
+            </div>
+            <span id="buddy-respect-tip" class="text-xs text-sage-700 font-bold"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 핵심 4탭 네비게이션 (반응형 2x2 -> 4열) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-stonebg-100 p-1.5 rounded-2xl border border-stonebg-200 mb-5">
+      <button id="tab-btn-solve" data-tab="solve" class="main-tab-btn active py-2.5 px-2 rounded-xl bg-white text-sage-700 font-black text-xs sm:text-sm shadow-2xs flex items-center justify-center gap-1.5 transition">
+        <span>🎮</span>
+        <span>퀴즈 풀기</span>
+      </button>
+      <button id="tab-btn-hall" data-tab="hall" class="main-tab-btn py-2.5 px-2 rounded-xl text-slate-600 hover:text-sage-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+        <span>🏆</span>
+        <span>명예의 전당</span>
+      </button>
+      <button id="tab-btn-praise" data-tab="praise" class="main-tab-btn py-2.5 px-2 rounded-xl text-slate-600 hover:text-sage-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+        <span>💌</span>
+        <span>칭찬 &amp; 소통</span>
+      </button>
+      <a href="teacher.html" class="py-2.5 px-2 rounded-xl text-slate-600 hover:text-sage-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition bg-white/60"><span>👩‍🏫</span><span>교사 관리</span></a>
+</div>
+
+    <!-- ========================================================= -->
+    <!-- 탭 1: 퀴즈 풀기                                            -->
+    <!-- ========================================================= -->
+    <section id="tab-panel-solve" class="tab-panel animate-pop">
+      <div class="bg-white rounded-3xl border border-stonebg-200 shadow-card p-4 sm:p-6 mb-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-sage-50 border border-sage-200 text-sage-700 text-xs sm:text-sm font-bold">
+            <span>성격 차이 이해 &amp; 존중 퀴즈</span>
+          </div>
+          <div class="text-xs sm:text-sm font-bold text-slate-500">
+            문제 <span id="q-current-num" class="text-sage-700 font-black">1</span> / <span id="q-total-num">6</span>
+          </div>
+        </div>
+
+        <div class="w-full h-2.5 bg-stonebg-100 rounded-full overflow-hidden mb-6">
+          <div id="quiz-progress-bar" class="h-full bg-sage-600 rounded-full transition-all duration-500" style="width: 16%;"></div>
+        </div>
+
+        <div id="quiz-question-container">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stonebg-100 text-slate-700 text-xs font-bold mb-2">
+            <span id="q-category-tag">학교 일상 &amp; 성격 스타일</span>
+          </div>
+          <h2 id="q-title" class="text-lg sm:text-2xl font-black text-slate-800 leading-snug mb-2">
+            질문 로딩 중...
+          </h2>
+          <p id="q-hint" class="text-xs sm:text-sm text-slate-500 mb-5">
+            서여진과 모임 친구들의 성격 차이를 떠올리며 선택해 보세요.
+          </p>
+
+          <div id="q-options-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5 mb-5"></div>
+
+          <div id="q-feedback-box" class="hidden rounded-2xl border border-sage-200 bg-sage-50/70 p-4 sm:p-5 mb-5 animate-pop">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="fb-match-badge" class="px-2.5 py-1 rounded-full text-xs font-black"></span>
+                <span id="fb-style-badge" class="px-2.5 py-1 rounded-full bg-white border border-stonebg-200 text-slate-700 text-xs font-bold"></span>
+              </div>
+              <span class="text-xs font-bold text-sage-700 bg-white border border-sage-200 px-2.5 py-1 rounded-full">
+                +15 누적 공감점수 획득!
+              </span>
+            </div>
+            <p id="fb-respect-text" class="text-sm sm:text-base text-slate-700 leading-relaxed font-medium"></p>
+          </div>
+
+          <div class="flex justify-end">
+            <button id="next-question-btn" disabled class="px-6 py-3 rounded-2xl bg-stonebg-200 text-slate-400 font-black text-sm transition cursor-not-allowed">
+              선택지를 먼저 골라주세요
+            </button>
+          </div>
+        </div>
+
+        <!-- 결과 화면 -->
+        <div id="quiz-result-container" class="hidden text-center py-4 sm:py-6 animate-pop">
+          <p class="text-xs sm:text-sm font-bold text-sage-700 tracking-wide mb-1">라운드 결과 발표</p>
+          <div id="result-score-text" class="text-5xl sm:text-6xl font-black text-sage-700 mb-2">0점</div>
+          <p id="result-subtitle-text" class="text-base sm:text-lg font-bold text-slate-800 mb-5"></p>
+
+          <div class="max-w-2xl mx-auto bg-stonebg-50 border border-stonebg-200 rounded-3xl p-5 sm:p-6 text-left mb-6">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <img
+                id="result-character-img"
+                src="서여진_2.png"
+                alt="서여진 응원"
+                class="w-20 h-24 rounded-2xl object-cover border border-stonebg-200 shrink-0 bg-white"
+              />
+              <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-sage-600 text-white text-[11px] font-bold mb-1.5">
+                  서여진의 따뜻한 존중 메시지
+                </span>
+                <p id="result-respect-message" class="text-sm sm:text-base font-bold text-slate-700 leading-relaxed mb-1.5"></p>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  얻은 공감점수는 닉네임과 비밀번호로 안전하게 누적됩니다. 칭찬 &amp; 소통 게시판에서 친구에게 따뜻한 말도 남겨 보세요.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="max-w-xl mx-auto mb-6">
+            <p class="text-xs font-bold text-slate-500 mb-2">이번 라운드에서 내가 보여준 성격 키워드</p>
+            <div id="result-styles-wrap" class="flex flex-wrap justify-center gap-2"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            <button id="retry-quiz-btn" class="px-5 sm:px-6 py-3 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-black text-sm shadow-2xs transition transform active:scale-95">
+              🔄 다시 풀어보기
+            </button>
+            <button id="go-praise-from-result-btn" class="px-4 sm:px-5 py-3 rounded-2xl bg-stonebg-100 hover:bg-stonebg-200 text-slate-800 font-bold text-sm transition">
+              💌 칭찬 &amp; 소통 게시판 가기
+            </button>
+            <button id="go-hall-from-result-btn" class="px-4 sm:px-5 py-3 rounded-2xl bg-mutedrose-100 hover:bg-mutedrose-200 text-mutedrose-600 font-bold text-sm transition">
+              🏆 명예의 전당 보기
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 탭 2: 명예의 전당 (누적 공감점수 높은 순 정렬)               -->
+    <!-- ========================================================= -->
+    <section id="tab-panel-hall" class="tab-panel hidden animate-pop">
+      <div class="bg-white rounded-3xl border border-stonebg-200 shadow-card p-4 sm:p-6 mb-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2">
+              <span>🏆</span>
+              <span>공감점수 명예의 전당 (높은 순)</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              닉네임+비밀번호로 누적된 <strong class="text-sage-700">공감점수</strong>가 높은 순서대로 정렬됩니다.
+            </p>
+          </div>
+
+          <button id="sync-hall-now-btn" class="px-4 py-2.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white text-xs sm:text-sm font-black shadow-2xs transition shrink-0">
+            📌 내 누적점수 랭킹 반영
+          </button>
+        </div>
+
+        <div id="hall-of-fame-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 탭 3: 칭찬 & 소통 웹 게시판 (공감 토글/취소 지원)            -->
+    <!-- ========================================================= -->
+    <section id="tab-panel-praise" class="tab-panel hidden animate-pop">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 칭찬 & 소통 글쓰기 폼 -->
+        <div class="lg:col-span-5 bg-white rounded-3xl border border-stonebg-200 shadow-card p-4 sm:p-6 h-fit">
+          <h2 class="text-lg font-black text-slate-800 mb-1 flex items-center gap-2">
+            <span>💌</span>
+            <span>따뜻한 칭찬 &amp; 소통 남기기</span>
+          </h2>
+          <p class="text-xs text-slate-500 mb-4">
+            서로의 다른 성격을 인정하고 칭찬해 주세요. 비속어·혐오 표현은 자동으로 차단되며, 피드의 공감 버튼은 다시 눌러 취소할 수 있습니다.
+          </p>
+
+          <form id="praise-post-form" class="space-y-3">
+            <div>
+              <label for="praise-target-select" class="block text-xs font-bold text-slate-700 mb-1">칭찬할 친구 / 성향</label>
+              <select id="praise-target-select" class="w-full px-3 py-2 rounded-xl border border-stonebg-200 bg-stonebg-50 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sage-200">
+                <option value="모임 친구 모두에게">모임 친구 모두에게</option>
+                <option value="차분한 계획가 친구에게">차분한 계획가 친구에게</option>
+                <option value="활기찬 공감러 친구에게">활기찬 공감러 친구에게</option>
+                <option value="꼼꼼한 분석가 친구에게">꼼꼼한 분석가 친구에게</option>
+                <option value="자유로운 탐험가 친구에게">자유로운 탐험가 친구에게</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="praise-content-input" class="block text-xs font-bold text-slate-700 mb-1">칭찬 · 소통 메시지</label>
+              <textarea id="praise-content-input" rows="4" maxlength="200" required
+                placeholder="예: 나랑 생각 속도는 달랐지만, 끝까지 내 얘기를 잘 들어줘서 고마웠어!"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stonebg-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage-200"></textarea>
+            </div>
+
+            <p id="praise-filter-alert" class="hidden text-xs font-bold text-mutedrose-600 bg-mutedrose-50 border border-mutedrose-200 rounded-xl px-3 py-2"></p>
+
+            <button type="submit" class="w-full py-2.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-black text-sm shadow-2xs transition transform active:scale-95">
+              🌿 메시지 올리기 (+10 공감점수)
+            </button>
+          </form>
+        </div>
+
+        <!-- 칭찬 & 소통 피드 -->
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-stonebg-200 shadow-card p-4 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base sm:text-lg font-black text-slate-800">칭찬 &amp; 소통 피드</h3>
+            <span id="praise-count-label" class="text-xs font-bold text-sage-700 bg-sage-50 border border-sage-200 px-2.5 py-1 rounded-full">0개</span>
+          </div>
+          <div id="praise-posts-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+</main>
+
+  <!-- 모달: 오늘의 존중 카드 -->
+  <div id="mission-modal" class="fixed inset-0 z-50 bg-black/45 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stonebg-200 animate-pop relative">
+      <button id="close-mission-btn" aria-label="닫기" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stonebg-100 hover:bg-stonebg-200 text-slate-600 font-bold flex items-center justify-center transition">✕</button>
+      <div class="text-center mb-4">
+        <span class="inline-block px-3 py-1 rounded-full bg-sage-100 text-sage-700 text-xs font-bold mb-1.5">데일리 존중 미션</span>
+        <h3 class="text-lg sm:text-xl font-black text-slate-800">오늘의 성격 다름 &amp; 존중 카드</h3>
+        <p class="text-xs text-slate-500 mt-1">카드를 눌러 뒤집어 보세요! (+20 누적 공감점수)</p>
+      </div>
+
+      <div class="perspective-1000 w-full h-56 mb-5 cursor-pointer" id="mission-card-flip-area">
+        <div id="mission-card-inner" class="relative w-full h-full transform-style-3d">
+          <div class="backface-hidden absolute inset-0 rounded-3xl bg-gradient-to-br from-sage-600 to-[#6d7c74] text-white p-6 flex flex-col items-center justify-center text-center shadow-md">
+            <span class="text-4xl mb-2">🃏</span>
+            <p class="font-black text-lg mb-1">터치해서 존중 카드 열기!</p>
+            <p class="text-xs text-stonebg-100">성격이 다른 친구와 멋지게 통하는 힌트</p>
+          </div>
+          <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-3xl bg-stonebg-50 border border-stonebg-200 p-5 flex flex-col items-center justify-center text-center">
+            <span id="mission-card-badge" class="px-3 py-0.5 rounded-full bg-sage-600 text-white text-xs font-bold mb-2">존중 미션</span>
+            <h4 id="mission-card-title" class="text-base font-black text-slate-800 mb-2">미션 제목</h4>
+            <p id="mission-card-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">미션 내용</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="draw-another-mission-btn" class="flex-1 py-2.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-black text-sm transition">🎲 다른 카드 뽑기</button>
+        <button id="done-mission-btn" class="px-4 py-2.5 rounded-2xl bg-stonebg-100 hover:bg-stonebg-200 text-slate-700 font-bold text-sm transition">완료</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 닉네임 & 비밀번호 누적 계정 안내 -->
+  <div id="account-modal" class="fixed inset-0 z-50 bg-black/45 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stonebg-200 animate-pop relative">
+      <button id="close-account-btn" aria-label="닫기" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stonebg-100 hover:bg-stonebg-200 text-slate-600 font-bold flex items-center justify-center transition">✕</button>
+      <h3 class="text-lg font-black text-slate-800 mb-1.5">🔐 닉네임 &amp; 비밀번호 누적 점수</h3>
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        개인정보 보호를 위해 4글자 닉네임과 4자리 비밀번호를 사용합니다. 다음에 같은 닉네임과 비밀번호를 입력하면 누적 공감점수가 이어집니다.
+      </p>
+      <div class="space-y-3 mb-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">닉네임 (4글자)</label>
+          <input id="modal-nick-input" type="text" maxlength="4" class="w-full px-3 py-2 rounded-xl border border-stonebg-200 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">비밀번호 (4자리)</label>
+          <input id="modal-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="예: 1024" class="w-full px-3 py-2 rounded-xl border border-stonebg-200 text-sm font-bold" />
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="modal-random-nick-btn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-stonebg-100 hover:bg-stonebg-200 text-slate-700 text-xs font-bold transition">🎲 랜덤 닉네임</button>
+        <button id="modal-save-account-btn" type="button" class="flex-1 py-2.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-black transition">저장 및 불러오기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 좌측 레일 부가 메뉴 -->
+  <div id="rail-info-modal" class="fixed inset-0 z-50 bg-black/45 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stonebg-200 animate-pop relative">
+      <button id="close-rail-modal-btn" aria-label="닫기" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stonebg-100 hover:bg-stonebg-200 text-slate-600 font-bold flex items-center justify-center transition">✕</button>
+      <div id="rail-modal-icon" class="w-12 h-12 rounded-2xl bg-sage-100 text-sage-700 flex items-center justify-center text-2xl mb-3">🌿</div>
+      <h3 id="rail-modal-title" class="text-lg font-black text-slate-800 mb-2">메뉴 제목</h3>
+      <p id="rail-modal-body" class="text-sm text-slate-600 leading-relaxed mb-5"></p>
+      <button id="rail-modal-ok-btn" class="w-full py-2.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-black text-sm transition">확인</button>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden bg-rail-900 text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-2xl shadow-xl border border-white/15">
+    알림
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 상수 및 데이터 (퀴즈, 랜덤 4글자 닉네임, 모임 친구 풀, 안전 필터 단어)
+     * =========================================================================
+     */
+    const DEFAULT_QUESTIONS = [
+      {
+        id: 'q1',
+        category: '일상 & 약속 변화',
+        question: '친구가 갑자기 "오늘 비 와서 계획 바꿨는데 만화카페 가도 돼?"라고 물었을 때, 성격 차이를 가장 잘 이해하는 시선은?',
+        hint: '계획을 세울 때 안정감을 느끼는 친구와 즉흥적인 변화에서 즐거움을 찾는 친구가 있어요.',
+        correctIndex: 1,
+        options: [
+          { text: '계획이 바뀌면 무조건 불편할 거야!', style: '계획·꼼꼼파' },
+          { text: '변화를 반기는 친구도, 계획을 지킬 때 편한 친구도 각자 매력이 있어!', style: '다름이해·유연파' },
+          { text: '내 생각대로만 끌고 가야 마음이 편해', style: '주도·고집파' },
+          { text: '다른 의견은 굳이 신경 쓰지 않아', style: '무관심·거리파' }
+        ],
+        respectComment: '계획형과 즉흥형은 어느 쪽이 우월한 것이 아니라, 상황을 바라보는 에너지의 결이 다를 뿐이에요.'
+      },
+      {
+        id: 'q2',
+        category: '조별과제 & 소통 방식',
+        question: '모둠 활동 중 아직 의견을 말하지 않은 친구에게 건네기 가장 좋은 존중의 말은?',
+        hint: '생각을 다듬은 뒤에 말하는 친구도 있어요.',
+        correctIndex: 2,
+        options: [
+          { text: '왜 아무 말도 안 해? 빨리 말해 봐.', style: '재촉·직설파' },
+          { text: '그냥 내가 다 할 테니까 넌 가만히 있어.', style: '독단·몰아주기파' },
+          { text: '천천히 생각해 봐도 돼! 혹시 떠오른 아이디어 있으면 편하게 들려줘 😊', style: '경청·배려파' },
+          { text: '말 안 하면 의견 없는 걸로 할게.', style: '단정·성급파' }
+        ],
+        respectComment: '말하기 속도가 느린 것이 생각이 느린 것은 아니에요. 기다려 주는 한마디가 큰 용기가 됩니다.'
+      },
+      {
+        id: 'q3',
+        category: '기분 전환 & 쉬는 시간',
+        question: '쉬는 시간에 혼자 이어폰을 끼고 쉬는 친구를 보았을 때, 건강한 존중 반응은?',
+        hint: '혼자만의 충전 시간이 필요한 성향도 소중합니다.',
+        correctIndex: 0,
+        options: [
+          { text: '지금은 혼자 충전하는 시간이 필요한가 보다 하고 조용히 존중해 주기', style: '충전존중·따뜻파' },
+          { text: '왜 혼자 있어? 삐졌어? 하고 계속 캐묻기', style: '과잉확인·호기심파' },
+          { text: '친화력이 부족한 거 아니야? 하고 수군거리기', style: '편견·단정파' },
+          { text: '무조건 같이 놀자며 억지로 끌고 가기', style: '활발·강요파' }
+        ],
+        respectComment: '사람마다 에너지를 채우는 방식이 다릅니다. 혼자 쉬는 시간도, 함께 떠드는 시간도 모두 소중해요.'
+      },
+      {
+        id: 'q4',
+        category: '고민 상담 스타일',
+        question: '친구가 속상한 일을 이야기할 때, 먼저 해 주면 좋은 태도는?',
+        hint: '해결책보다 먼저 필요한 것은 내 마음을 알아주는 따뜻한 공감일 때가 많아요.',
+        correctIndex: 1,
+        options: [
+          { text: '그건 네가 실수해서 그런 거잖아.', style: '비판·지적파' },
+          { text: '많이 속상했겠다… 네 마음이 그랬구나. 이야기해 줘서 고마워.', style: '정서공감·다정파' },
+          { text: '난 그런 일 없던데? 별일 아니야.', style: '축소·비교파' },
+          { text: '답답하니까 그냥 잊어버려.', style: '회피·무덤덤파' }
+        ],
+        respectComment: '상대의 감정을 평가하지 않고 있는 그대로 받아줄 때 신뢰가 쌓입니다.'
+      },
+      {
+        id: 'q5',
+        category: '취향 & 선택의 다양성',
+        question: '나와 음식·음악·색깔 취향이 정반대인 친구를 만났을 때 가장 멋진 반응은?',
+        hint: '취향의 다름은 서로의 세계를 넓혀 주는 창문이에요.',
+        correctIndex: 2,
+        options: [
+          { text: '그게 맛있어? 이상하다!', style: '취향부정·단정파' },
+          { text: '나랑 안 맞으니까 친해지기 어렵겠네.', style: '선긋기·소극파' },
+          { text: '오, 너만의 취향이 진짜 독특하고 매력적이다! 왜 좋은지 궁금해.', style: '취향존중·호기심파' },
+          { text: '내 취향에 맞춰 달라고 부탁하기', style: '내중심·요청파' }
+        ],
+        respectComment: '다르다는 것을 신기하고 반갑게 바라볼 때 우정이 한 뼘 더 자라납니다.'
+      },
+      {
+        id: 'q6',
+        category: '다름을 마주하는 자세',
+        question: '우리 모임에서 서로 다른 성격들이 함께 어울릴 때 가장 중요한 원칙은?',
+        hint: '모두가 같은 색일 필요는 없어요.',
+        correctIndex: 3,
+        options: [
+          { text: '가장 목소리가 큰 사람 의견만 따르기', style: '일방·집중파' },
+          { text: '점수가 높은 사람만 칭찬하기', style: '결과중심·경쟁파' },
+          { text: '서로 다른 점은 숨기고 맞추기', style: '위장·눈치파' },
+          { text: '다르다는 점을 인정하고 각자의 장점을 존중하며 함께하기', style: '함께성장·존중파' }
+        ],
+        respectComment: '다르다는 것을 인정하고 각자의 장점을 존중하며 함께할 때, 모임 분위기가 훨씬 더 따뜻해집니다 💖'
+      }
+    ];
+
+    const RESPECT_CARDS = [
+      { badge: '존중 미션 1', title: '다르게 말해도 끝까지 듣기', desc: '오늘 친구가 나와 다른 의견을 말할 때, 중간에 끊지 않고 끝까지 들어본 뒤 "그렇게 생각했구나"라고 말해 보세요.' },
+      { badge: '존중 미션 2', title: '반대 성향 장점 찾기', desc: '나와 성향이 다르다고 느낀 친구의 좋은 점 한 가지를 떠올리고, 칭찬 게시판에 따뜻한 말을 남겨 보세요.' },
+      { badge: '존중 미션 3', title: '단정 짓지 않기', desc: '"원래 그런 애야" 대신 "오늘은 이런 상황이구나"라고 열린 마음으로 바라보는 하루를 만들어 보세요.' },
+      { badge: '존중 미션 4', title: '속도 차이 인정하기', desc: '빠르게 결정하는 친구와 신중하게 고르는 친구 모두 각자의 장점이 있어요. 서로의 속도를 존중해 주세요.' }
+    ];
+
+    // 랜덤 4글자 닉네임 생성용(항상 4글자로 조합)
+    const NICK_ADJECTIVES = ['달콤', '별빛', '포근', '상큼', '여린', '푸른', '맑은', '반짝'];
+    const NICK_NOUNS = ['토끼', '구름', '하늘', '노을', '바람', '이슬', '봄꽃', '별님'];
+
+    // 동시 접속 모임 친구 풀 (무작위 배정용)
+    const ONLINE_BUDDIES_POOL = [
+      { nickname: '별빛토끼', trait: '차분한 계획가', tip: '미리 순서와 계획을 세울 때 마음이 편안해요.' },
+      { nickname: '달콤하늘', trait: '활기찬 공감러', tip: '친구 감정에 금방 반응하고 함께 웃는 걸 좋아해요.' },
+      { nickname: '포근구름', trait: '꼼꼼한 분석가', tip: '세세한 부분까지 깊이 살펴보고 신중하게 결정해요.' },
+      { nickname: '반짝봄꽃', trait: '자유로운 탐험가', tip: '새로운 아이디어와 색다른 시도에 호기심이 많아요.' },
+      { nickname: '맑은이슬', trait: '다정한 중재자', tip: '모두가 소외되지 않도록 조화롭게 이어 주는 편이에요.' }
+    ];
+
+    // 기본 혐오·비속어·차별 표현 안전 필터 목록
+    const BLOCKED_WORDS = [
+      '바보', '멍청', '병신', '지랄', '닥쳐', '꺼져', '미친', '죽어', '혐오', '장애', '거지', '왕따', '찐따', '급식충'
+    ];
+
+    const INITIAL_HALL = [
+      { nickname: '별빛토끼', score: 135, stylesCount: 5, note: '다른 성향 친구들의 마음을 먼저 생각해 봤어요!' },
+      { nickname: '포근구름', score: 105, stylesCount: 4, note: '꼼꼼히 읽고 다름을 존중하는 답을 골랐어요.' },
+      { nickname: '반짝봄꽃', score: 90, stylesCount: 4, note: '나와 다른 취향도 정말 신기하고 재밌어요 ✨' }
+    ];
+
+    const INITIAL_PRAISE_POSTS = [
+      {
+        id: 'p_init_1',
+        author: '별빛토끼',
+        target: '활기찬 공감러 친구에게',
+        content: '나랑 성격은 달랐지만 밝게 웃어 줘서 모임 분위기가 정말 따뜻해졌어! 고마워 😊',
+        hearts: 4,
+        hidden: false,
+        createdAt: '방금 전'
+      },
+      {
+        id: 'p_init_2',
+        author: '포근구름',
+        target: '차분한 계획가 친구에게',
+        content: '차근차근 정리해 주는 모습이 멋졌어. 서로 다른 강점을 합치니까 더 좋았지!',
+        hearts: 3,
+        hidden: false,
+        createdAt: '오늘'
+      }
+    ];
+
+    const DEFAULT_TEACHER_PIN = '1234';
+    const SEO_YEOJIN_DEFAULT_SRC = '서여진_2.png';
+    const SEO_YEOJIN_FALLBACK_SRC = 'https://placehold.co/240x280/e6ede9/455b4f?text=%EC%84%9C%EC%97%AC%EC%A7%84';
+
+    const STORAGE_KEY = 'respect_minigame_state_v3';
+    const ACCOUNTS_KEY = 'respect_minigame_accounts_v3';
+
+    let appState = {
+      nickname: '달콤하늘',
+      pin: '',
+      empathyPoints: 0,
+      soundEnabled: true,
+      activeTab: 'solve',
+      avatarMode: 'seoyeojin', // 'seoyeojin' | 'custom'
+      customAvatarDataUrl: '',
+      currentIndex: 0,
+      answers: {},
+      selectedStyles: [],
+      lastScore: null,
+      matchedBuddy: null,
+      teacherUnlocked: false,
+      teacherPin: DEFAULT_TEACHER_PIN,
+      teacherNotice: '오늘도 나와 다른 성격의 친구를 만나면 "틀린 게 아니라 다르다"는 마음으로 따뜻하게 인사해 보세요 🌿',
+      hallEntries: INITIAL_HALL,
+      praisePosts: INITIAL_PRAISE_POSTS,
+      likedPostIds: [],
+      activityLog: []
+    };
+
+    let dbRef = null;
+    let supabaseClient = null;
+    let supabaseStudentId = null;
+    let supabaseReady = false;
+    let publicHallCol = null;
+    let publicPraiseCol = null;
+    let teacherConfigDoc = null;
+
+    function checkSafetyFilter(text) {
+      const cleaned = String(text || '').replace(/\s+/g, '').toLowerCase();
+      for (const word of BLOCKED_WORDS) {
+        if (cleaned.includes(word.toLowerCase())) {
+          return { safe: false, blockedWord: word };
+        }
+      }
+      return { safe: true };
+    }
+
+    function generateRandomFourCharNickname() {
+      const adj = NICK_ADJECTIVES[Math.floor(Math.random() * NICK_ADJECTIVES.length)];
+      const noun = NICK_NOUNS[Math.floor(Math.random() * NICK_NOUNS.length)];
+      return (adj + noun).slice(0, 4);
+    }
+
+    function getAccountsMap() {
+      try {
+        return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveAccountsMap(map) {
+      try {
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = {
+            ...appState,
+            ...parsed,
+            teacherPin: parsed.teacherPin ? String(parsed.teacherPin) : DEFAULT_TEACHER_PIN,
+            likedPostIds: Array.isArray(parsed.likedPostIds) ? parsed.likedPostIds : [],
+            activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : [],
+            hallEntries: Array.isArray(parsed.hallEntries) && parsed.hallEntries.length ? parsed.hallEntries : INITIAL_HALL,
+            praisePosts: Array.isArray(parsed.praisePosts) && parsed.praisePosts.length ? parsed.praisePosts : INITIAL_PRAISE_POSTS
+          };
+        } else {
+          appState.nickname = generateRandomFourCharNickname();
+        }
+      } catch (e) {}
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    async function initSupabaseIfAvailable() {
+      const badge = document.getElementById('db-status-badge');
+      try {
+        const cfg = window.SUPABASE_CONFIG || {};
+        if (!window.supabase || !cfg.url || !cfg.anonKey || cfg.url.includes('YOUR_')) {
+          badge.textContent = '● DB 설정 대기 중';
+          badge.title = 'supabase-config.js에 프로젝트 URL과 publishable/anon key를 입력하세요.';
+          return;
+        }
+        supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        let { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData.session) {
+          const { data, error } = await supabaseClient.auth.signInAnonymously();
+          if (error) throw error;
+          sessionData = { session: data.session };
+        }
+        supabaseStudentId = sessionData.session.user.id;
+        const { error: profileError } = await supabaseClient.from('students').upsert({
+          id: supabaseStudentId,
+          nickname: appState.nickname,
+          class_code: cfg.classCode || 'CLASS-01',
+          empathy_points: Number(appState.empathyPoints || 0),
+          styles_count: Array.isArray(appState.selectedStyles) ? appState.selectedStyles.length : 0,
+          last_seen_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+        if (profileError) throw profileError;
+        supabaseReady = true;
+        badge.textContent = '● Supabase 연결됨';
+        badge.title = '응답과 활동 결과가 클라우드에 자동 저장됩니다.';
+        // 네트워크가 복구되면 미전송된 로컬 기록을 재전송합니다.
+        await syncPendingRecordsToSupabase();
+      } catch (error) {
+        console.error('Supabase 연결 오류:', error);
+        badge.textContent = '● DB 연결 확인 필요';
+        badge.title = error.message || 'Supabase 설정과 SQL 정책을 확인하세요.';
+      }
+    }
+
+    async function saveAnswerToSupabase(record) {
+      if (!supabaseReady || !supabaseClient || !supabaseStudentId) { record.cloudPending = true; saveLocalState(); return; }
+      const { error } = await supabaseClient.from('quiz_answers').insert({
+        student_id: supabaseStudentId,
+        local_record_id: record.id,
+        question_id: String(record.questionId),
+        question_text: record.question,
+        selected_answer: record.selectedAnswer,
+        selected_style: record.selectedStyle || '',
+        expected_answer: record.correctAnswer,
+        is_correct: Boolean(record.isCorrect),
+        answered_at: record.answeredAt
+      });
+      if (error && error.code !== '23505') { record.cloudPending = true; console.error('응답 저장 실패:', error); }
+      else record.cloudPending = false;
+      saveLocalState();
+    }
+
+    async function saveRoundToSupabase(round) {
+      if (!supabaseReady || !supabaseClient || !supabaseStudentId) { round.cloudPending = true; saveLocalState(); return; }
+      const { error } = await supabaseClient.from('quiz_rounds').upsert({
+        student_id: supabaseStudentId,
+        round_key: round.roundKey,
+        score: round.score,
+        correct_count: round.correctCount,
+        total_count: round.total,
+        empathy_points: round.empathyPoints,
+        completed_at: round.completedAt
+      }, { onConflict: 'student_id,round_key' });
+      if (error) { round.cloudPending = true; console.error('라운드 저장 실패:', error); }
+      else round.cloudPending = false;
+      saveLocalState();
+    }
+
+    async function syncPendingRecordsToSupabase() {
+      if (!supabaseReady || !supabaseClient || !supabaseStudentId) return;
+      const { error: profileError } = await supabaseClient.from('students').upsert({
+        id: supabaseStudentId, nickname: appState.nickname,
+        class_code: (window.SUPABASE_CONFIG || {}).classCode || 'CLASS-01',
+        empathy_points: Number(appState.empathyPoints || 0),
+        styles_count: Array.isArray(appState.selectedStyles) ? appState.selectedStyles.length : 0,
+        last_seen_at: new Date().toISOString()
+      }, { onConflict: 'id' });
+      if (profileError) console.warn('학생 프로필 동기화:', profileError.message);
+      for (const record of (appState.activityLog || []).filter(x => x.cloudPending === true)) await saveAnswerToSupabase(record);
+      for (const round of (appState.roundHistory || []).filter(x => x.cloudPending === true)) await saveRoundToSupabase(round);
+    }
+
+    window.addEventListener('online', () => { syncPendingRecordsToSupabase(); });
+
+    async function syncUserScoreToCloudAndHall() {
+      const accounts = getAccountsMap();
+      const key = `${appState.nickname}__${appState.pin || 'default'}`;
+      accounts[key] = {
+        nickname: appState.nickname,
+        pin: appState.pin || '',
+        empathyPoints: appState.empathyPoints,
+        stylesCount: appState.selectedStyles.length
+      };
+      saveAccountsMap(accounts);
+
+      // 명예의 전당 항목 갱신(동일 닉네임은 최고/누적 점수로 업데이트)
+      const existingIdx = appState.hallEntries.findIndex((h) => h.nickname === appState.nickname);
+      const entryData = {
+        nickname: appState.nickname,
+        score: appState.empathyPoints,
+        stylesCount: Math.max(1, appState.selectedStyles.length),
+        note: `누적 공감점수 ${appState.empathyPoints}점 달성 · 서로 다름을 존중해요 💖`
+      };
+
+      if (existingIdx >= 0) {
+        appState.hallEntries[existingIdx] = {
+          ...appState.hallEntries[existingIdx],
+          ...entryData,
+          score: Math.max(appState.hallEntries[existingIdx].score || 0, appState.empathyPoints)
+        };
+      } else {
+        appState.hallEntries.push({ id: `u_${appState.nickname}`, ...entryData });
+      }
+
+      saveLocalState();
+      renderHallOfFame();
+      renderTeacherDashboard();
+      if (supabaseReady && supabaseClient && supabaseStudentId) {
+        const { error } = await supabaseClient.from('students').upsert({
+          id: supabaseStudentId, nickname: appState.nickname,
+          class_code: (window.SUPABASE_CONFIG || {}).classCode || 'CLASS-01',
+          empathy_points: Number(appState.empathyPoints || 0),
+          styles_count: Math.max(1, appState.selectedStyles.length),
+          last_seen_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+        if (error) console.warn('학생 활동 점수 동기화 실패:', error.message);
+      }
+
+      if (dbRef) {
+        try {
+          const { fb, db, appId } = dbRef;
+          const accDoc = fb.doc(db, 'artifacts', appId, 'public', 'data', 'student_accounts', appState.nickname);
+          await fb.setDoc(accDoc, {
+            nickname: appState.nickname,
+            pin: appState.pin || '',
+            empathyPoints: appState.empathyPoints,
+            stylesCount: Math.max(1, appState.selectedStyles.length),
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          const hallDoc = fb.doc(db, 'artifacts', appId, 'public', 'data', 'hall_of_fame', appState.nickname);
+          await fb.setDoc(hallDoc, {
+            nickname: appState.nickname,
+            score: appState.empathyPoints,
+            stylesCount: Math.max(1, appState.selectedStyles.length),
+            note: entryData.note
+          }, { merge: true });
+        } catch (e) {}
+      }
+    }
+
+    async function applyNicknameAndPin(rawNick, rawPin) {
+      const nick = String(rawNick || '').trim();
+      const pin = String(rawPin || '').trim();
+
+      if (nick.length !== 4) {
+        showToast('닉네임은 4글자(랜덤 또는 직접 입력)로 설정해 주세요!');
+        return false;
+      }
+      const safety = checkSafetyFilter(nick);
+      if (!safety.safe) {
+        showToast(`안전 필터 안내: "${safety.blockedWord}" 표현이 포함되어 사용할 수 없어요.`);
+        return false;
+      }
+
+      appState.nickname = nick;
+      appState.pin = pin;
+
+      // 로컬 저장된 동일 닉네임+비번 계정 확인
+      const accounts = getAccountsMap();
+      const matchedAccount = Object.values(accounts).find((a) => a.nickname === nick);
+
+      if (matchedAccount) {
+        if (matchedAccount.pin && matchedAccount.pin !== pin) {
+          showToast('비밀번호가 일치하지 않아 새 세션으로 시작합니다.');
+        } else {
+          appState.empathyPoints = Math.max(appState.empathyPoints, matchedAccount.empathyPoints || 0);
+          showToast(`"${nick}"님의 누적 공감점수(${appState.empathyPoints}점)를 불러왔어요!`);
+        }
+      } else {
+        showToast(`"${nick}" 닉네임과 비밀번호가 설정되었어요!`);
+      }
+
+      // 클라우드 DB에서도 동일 닉네임 계정 점수 조회 시도
+      if (dbRef) {
+        try {
+          const { fb, db, appId } = dbRef;
+          const accDoc = fb.doc(db, 'artifacts', appId, 'public', 'data', 'student_accounts', nick);
+          const snap = await fb.getDoc(accDoc);
+          if (snap.exists()) {
+            const data = snap.data();
+            if (!data.pin || data.pin === pin) {
+              appState.empathyPoints = Math.max(appState.empathyPoints, Number(data.empathyPoints || 0));
+            }
+          }
+        } catch (e) {}
+      }
+
+      updateUserHeaderUI();
+      updateEmpathyDisplay();
+      if (supabaseReady && supabaseClient && supabaseStudentId) {
+        const { error } = await supabaseClient.from('students').upsert({
+          id: supabaseStudentId, nickname: appState.nickname,
+          class_code: (window.SUPABASE_CONFIG || {}).classCode || 'CLASS-01',
+          empathy_points: Number(appState.empathyPoints || 0),
+          styles_count: Array.isArray(appState.selectedStyles) ? appState.selectedStyles.length : 0,
+          last_seen_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+        if (error) console.warn('학생 닉네임 저장 실패:', error.message);
+      }
+      await syncUserScoreToCloudAndHall();
+      return true;
+    }
+
+    function updateUserHeaderUI() {
+      document.getElementById('current-user-pill').textContent = appState.nickname;
+      document.getElementById('player-nickname-input').value = appState.nickname;
+      document.getElementById('player-pin-input').value = appState.pin || '';
+      document.getElementById('modal-nick-input').value = appState.nickname;
+      document.getElementById('modal-pin-input').value = appState.pin || '';
+    }
+
+    function updateEmpathyDisplay() {
+      document.getElementById('empathy-points-display').textContent = appState.empathyPoints;
+    }
+
+    function renderTeacherNotice() {
+      const banner = document.getElementById('teacher-notice-banner');
+      const textEl = document.getElementById('teacher-notice-text');
+      if (!banner || !textEl) return;
+      const notice = String(appState.teacherNotice || '').trim();
+      textEl.textContent = notice;
+      banner.classList.toggle('hidden', !notice);
+    }
+
+    async function addEmpathyPoints(pts) {
+      appState.empathyPoints += Number(pts || 0);
+      updateEmpathyDisplay();
+      await syncUserScoreToCloudAndHall();
+    }
+
+    /**
+     * =========================================================================
+     * 2. 캐릭터 이미지(서여진_2.png 기본 + 내 사진 업로드) 및 친구 무작위 배정
+     * =========================================================================
+     */
+    function renderAvatarUI() {
+      const imgEl = document.getElementById('profile-avatar-img');
+      const resultImgEl = document.getElementById('result-character-img');
+      const modeLabel = document.getElementById('avatar-mode-label');
+      const speakerName = document.getElementById('avatar-speaker-name');
+
+      const applyFallback = (el) => {
+        if (!el) return;
+        el.onerror = function () {
+          this.onerror = null;
+          this.src = SEO_YEOJIN_FALLBACK_SRC;
+        };
+      };
+
+      if (appState.avatarMode === 'custom' && appState.customAvatarDataUrl) {
+        imgEl.src = appState.customAvatarDataUrl;
+        imgEl.alt = `${appState.nickname} 프로필 사진`;
+        modeLabel.textContent = `내 사진 · ${appState.nickname}`;
+        speakerName.textContent = `${appState.nickname} (내 사진)`;
+        if (resultImgEl) resultImgEl.src = appState.customAvatarDataUrl;
+      } else {
+        appState.avatarMode = 'seoyeojin';
+        imgEl.src = SEO_YEOJIN_DEFAULT_SRC;
+        imgEl.alt = '서여진 캐릭터';
+        applyFallback(imgEl);
+        modeLabel.textContent = '기본 캐릭터 · 서여진';
+        speakerName.textContent = '서여진';
+        if (resultImgEl) {
+          resultImgEl.src = SEO_YEOJIN_DEFAULT_SRC;
+          applyFallback(resultImgEl);
+        }
+      }
+    }
+
+    function renderMatchedBuddyUI() {
+      const nickEl = document.getElementById('buddy-nickname-text');
+      const traitEl = document.getElementById('buddy-trait-badge');
+      const tipEl = document.getElementById('buddy-respect-tip');
+
+      if (!appState.matchedBuddy) {
+        nickEl.textContent = '아직 배정 전 (버튼을 눌러 매칭해 보세요!)';
+        traitEl.textContent = '성향 탐색 대기';
+        tipEl.textContent = '';
+        return;
+      }
+
+      nickEl.textContent = `${appState.matchedBuddy.nickname} 님`;
+      traitEl.textContent = `성향: ${appState.matchedBuddy.trait}`;
+      tipEl.textContent = `💡 ${appState.matchedBuddy.tip}`;
+    }
+
+    function assignRandomBuddy() {
+      const candidates = ONLINE_BUDDIES_POOL.filter((b) => b.nickname !== appState.nickname);
+      const pool = candidates.length ? candidates : ONLINE_BUDDIES_POOL;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+
+      appState.matchedBuddy = picked;
+      saveLocalState();
+      renderMatchedBuddyUI();
+      playTone('match');
+      spawnFloatingEmojis(['🎲', '🌸', '💖'], 6);
+
+      document.getElementById('character-mood-badge').textContent = '친구 매칭 완료!';
+      document.getElementById('character-speech').textContent =
+        `"${picked.nickname}" 친구와 짝이 되었어요! "${picked.trait}" 성향을 가진 친구니까 서로 다름을 존중하며 퀴즈를 풀어 보자 😊`;
+
+      addEmpathyPoints(10);
+      showToast(`"${picked.nickname}" 친구와 배정되었어요! (+10 누적 공감점수)`);
+    }
+
+    /**
+     * =========================================================================
+     * 3. 효과음 & 파티클
+     * =========================================================================
+     */
+    let synthInitialized = false;
+    let synth = null;
+
+    async function playTone(type = 'pop') {
+      if (!appState.soundEnabled) return;
+      try {
+        if (!window.Tone) return;
+        if (!synthInitialized) {
+          await Tone.start();
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.18 }
+          }).toDestination();
+          synth.volume.value = -10;
+          synthInitialized = true;
+        }
+        if (!synth) return;
+        const now = Tone.now();
+        if (type === 'pop') synth.triggerAttackRelease('C5', '16n', now);
+        else if (type === 'match') synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+        else if (type === 'different') synth.triggerAttackRelease(['D5', 'F#5', 'A5'], '8n', now);
+        else if (type === 'complete') synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+      } catch (e) {}
+    }
+
+    function spawnFloatingEmojis(emojis = ['💖', '🌸', '✨'], count = 6) {
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('div');
+        el.className = 'floating-particle text-xl sm:text-2xl';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = `${25 + Math.random() * 50}%`;
+        el.style.top = `${window.innerHeight * (0.45 + Math.random() * 0.25)}px`;
+        el.style.animationDelay = `${i * 0.06}s`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1200);
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast-banner');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    /**
+     * =========================================================================
+     * 4. 퀴즈 풀기 로직
+     * =========================================================================
+     */
+    function renderQuizQuestion() {
+      const questions = DEFAULT_QUESTIONS;
+      const resultContainer = document.getElementById('quiz-result-container');
+      const questionContainer = document.getElementById('quiz-question-container');
+
+      if (appState.currentIndex >= questions.length) {
+        questionContainer.classList.add('hidden');
+        resultContainer.classList.remove('hidden');
+        renderQuizResult(questions);
+        return;
+      }
+
+      questionContainer.classList.remove('hidden');
+      resultContainer.classList.add('hidden');
+
+      const q = questions[appState.currentIndex];
+      const total = questions.length;
+      const currentNum = appState.currentIndex + 1;
+
+      document.getElementById('q-current-num').textContent = currentNum;
+      document.getElementById('q-total-num').textContent = total;
+      document.getElementById('quiz-progress-bar').style.width = `${Math.round((currentNum / total) * 100)}%`;
+      document.getElementById('q-category-tag').textContent = q.category;
+      document.getElementById('q-title').textContent = q.question;
+      document.getElementById('q-hint').textContent = q.hint;
+
+      const optionsList = document.getElementById('q-options-list');
+      optionsList.innerHTML = '';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const existing = appState.answers[q.id];
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const selected = existing && existing.selectedIndex === idx;
+        btn.className = `w-full text-left p-4 rounded-2xl border-2 transition flex flex-col justify-between gap-2 ${
+          selected
+            ? 'border-coral-500 bg-rose-50/90 shadow-sm'
+            : 'border-rose-100 hover:border-coral-400 bg-cream-50/60 hover:bg-rose-50/50'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-coral-500 text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">${letters[idx]}</span>
+            <span class="text-xs sm:text-sm font-bold text-slate-800 leading-snug">${escapeHtml(opt.text)}</span>
+          </div>
+          <div class="pl-8">
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-white border border-rose-200 text-[11px] font-bold text-rose-600">#${escapeHtml(opt.style)}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => handleSelectOption(q, idx));
+        optionsList.appendChild(btn);
+      });
+
+      const feedbackBox = document.getElementById('q-feedback-box');
+      const nextBtn = document.getElementById('next-question-btn');
+
+      if (existing) {
+        showOptionFeedback(q, existing.selectedIndex);
+        enableNextButton(currentNum === total);
+      } else {
+        feedbackBox.classList.add('hidden');
+        nextBtn.disabled = true;
+        nextBtn.textContent = '선택지를 먼저 골라주세요';
+        nextBtn.className = 'px-6 py-3 rounded-2xl bg-slate-200 text-slate-400 font-black text-sm transition cursor-not-allowed';
+      }
+    }
+
+    async function handleSelectOption(q, idx) {
+      const firstTime = !appState.answers[q.id];
+      const isMatch = idx === q.correctIndex;
+      const chosen = q.options[idx];
+
+      appState.answers[q.id] = { selectedIndex: idx, isMatch, style: chosen.style };
+      if (firstTime) {
+        appState.activityLog = Array.isArray(appState.activityLog) ? appState.activityLog : [];
+        const answerRecord = {
+          id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          nickname: appState.nickname,
+          questionId: q.id,
+          question: q.question,
+          selectedAnswer: chosen.text,
+          selectedStyle: chosen.style,
+          correctAnswer: q.options[q.correctIndex].text,
+          isCorrect: isMatch,
+          answeredAt: new Date().toISOString(),
+          cloudPending: true
+        };
+        appState.activityLog.unshift(answerRecord);
+        appState.activityLog = appState.activityLog.slice(0, 500);
+        saveLocalState();
+        await saveAnswerToSupabase(answerRecord);
+      }
+      if (!appState.selectedStyles.includes(chosen.style)) {
+        appState.selectedStyles.push(chosen.style);
+      }
+
+      const buttons = document.querySelectorAll('#q-options-list button');
+      buttons.forEach((b, bIdx) => {
+        b.className = `w-full text-left p-4 rounded-2xl border-2 transition flex flex-col justify-between gap-2 ${
+          bIdx === idx
+            ? 'border-coral-500 bg-rose-50/90 shadow-sm'
+            : 'border-rose-100 hover:border-coral-400 bg-cream-50/60 hover:bg-rose-50/50'
+        }`;
+      });
+
+      showOptionFeedback(q, idx);
+      enableNextButton(appState.currentIndex + 1 === DEFAULT_QUESTIONS.length);
+
+      if (firstTime) {
+        playTone(isMatch ? 'match' : 'different');
+        spawnFloatingEmojis(isMatch ? ['💘', '✨', '🌸'] : ['🌷', '🌿', '💛'], 6);
+        await addEmpathyPoints(15);
+      } else {
+        playTone('pop');
+        saveLocalState();
+      }
+    }
+
+    function showOptionFeedback(q, idx) {
+      const box = document.getElementById('q-feedback-box');
+      const matchBadge = document.getElementById('fb-match-badge');
+      const styleBadge = document.getElementById('fb-style-badge');
+      const respectText = document.getElementById('fb-respect-text');
+      const opt = q.options[idx];
+
+      box.classList.remove('hidden');
+      if (idx === q.correctIndex) {
+        matchBadge.textContent = '💘 존중 포인트 찰떡!';
+        matchBadge.className = 'px-2.5 py-1 rounded-full text-xs font-black bg-coral-500 text-white';
+      } else {
+        matchBadge.textContent = '🌱 또 다른 성격 시각 발견!';
+        matchBadge.className = 'px-2.5 py-1 rounded-full text-xs font-black bg-amber-400 text-slate-900';
+      }
+      styleBadge.textContent = `선택 키워드: ${opt.style}`;
+      respectText.textContent = q.respectComment;
+    }
+
+    function enableNextButton(isLast) {
+      const nextBtn = document.getElementById('next-question-btn');
+      nextBtn.disabled = false;
+      nextBtn.textContent = isLast ? '🎉 라운드 결과 확인하기' : '다음 문제로 →';
+      nextBtn.className = 'px-6 py-3 rounded-2xl bg-gradient-to-r from-coral-500 to-rose-500 hover:from-coral-600 hover:to-rose-600 text-white font-black text-sm shadow-md transition transform active:scale-95 cursor-pointer';
+    }
+
+    function renderQuizResult(questions) {
+      let matchCount = 0;
+      questions.forEach((q) => {
+        if (appState.answers[q.id] && appState.answers[q.id].isMatch) matchCount += 1;
+      });
+      const score = Math.round((matchCount / questions.length) * 100);
+      appState.lastScore = score;
+      appState.roundHistory = Array.isArray(appState.roundHistory) ? appState.roundHistory : [];
+      const roundKey = `${appState.nickname}_${Object.keys(appState.answers).length}_${appState.currentIndex}`;
+      if (!appState.roundHistory.some(r => r.roundKey === roundKey)) {
+        const roundRecord = {
+          roundKey, nickname: appState.nickname, score,
+          correctCount: matchCount, total: questions.length,
+          empathyPoints: appState.empathyPoints,
+          completedAt: new Date().toISOString(),
+          cloudPending: true
+        };
+        appState.roundHistory.unshift(roundRecord);
+        appState.roundHistory = appState.roundHistory.slice(0, 200);
+        saveRoundToSupabase(roundRecord);
+      }
+      saveLocalState();
+      syncUserScoreToCloudAndHall();
+
+      playTone('complete');
+      spawnFloatingEmojis(['🌸', '💖', '✨'], 8);
+
+      document.getElementById('result-score-text').textContent = `${score}점`;
+      document.getElementById('result-subtitle-text').textContent =
+        `${appState.nickname}님 · 누적 공감점수 ${appState.empathyPoints}점 달성!`;
+      document.getElementById('result-respect-message').textContent =
+        '점수가 달라도 괜찮아요! 서로 다른 성격과 생각을 알아가고 존중하는 마음이 우리를 더 단단하게 만들어 줍니다 🌸';
+
+      const stylesWrap = document.getElementById('result-styles-wrap');
+      stylesWrap.innerHTML = '';
+      (appState.selectedStyles.length ? appState.selectedStyles : ['다름을 배우는 중']).forEach((st) => {
+        const chip = document.createElement('span');
+        chip.className = 'px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200';
+        chip.textContent = `#${st}`;
+        stylesWrap.appendChild(chip);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 5. 명예의 전당(공감점수 높은 순 정렬), 칭찬 & 소통 게시판, 교사 관리 게시판
+     * =========================================================================
+     */
+    function renderHallOfFame() {
+      const container = document.getElementById('hall-of-fame-list');
+      if (!container) return;
+
+      const sorted = [...appState.hallEntries].sort((a, b) => (b.score || 0) - (a.score || 0));
+      container.innerHTML = '';
+
+      sorted.forEach((entry, idx) => {
+        const row = document.createElement('div');
+        row.className = 'p-4 rounded-2xl bg-cream-50/80 border border-rose-100 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-2xl bg-white border border-rose-200 flex items-center justify-center font-black text-sm text-coral-600 shrink-0">
+              ${idx + 1}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-black text-sm sm:text-base text-slate-800">${escapeHtml(entry.nickname)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold">
+                  성향 ${entry.stylesCount || 1}개 탐색
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 truncate">${escapeHtml(entry.note || '서로 다름을 존중하는 중이에요!')}</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="block text-[11px] text-slate-400 font-bold">공감점수</span>
+            <span class="text-lg sm:text-xl font-black text-coral-500">${entry.score || 0}점</span>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderPraisePosts() {
+      const listEl = document.getElementById('praise-posts-list');
+      const countEl = document.getElementById('praise-count-label');
+      if (!listEl) return;
+
+      const visiblePosts = appState.praisePosts.filter((p) => !p.hidden);
+      countEl.textContent = `${visiblePosts.length}개`;
+      listEl.innerHTML = '';
+
+      if (!visiblePosts.length) {
+        listEl.innerHTML = '<div class="text-center py-8 text-xs text-slate-500">아직 표시 중인 칭찬 메시지가 없어요. 첫 칭찬을 남겨 보세요!</div>';
+        return;
+      }
+
+      visiblePosts.forEach((post) => {
+        const isLiked = appState.likedPostIds.includes(post.id);
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl bg-stonebg-50 border border-stonebg-200 space-y-2';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-black text-slate-800">${escapeHtml(post.author)}</span>
+              <span class="text-slate-400">→</span>
+              <span class="px-2 py-0.5 rounded-full bg-sage-100 text-sage-700 font-bold">${escapeHtml(post.target)}</span>
+            </div>
+            <span class="text-slate-400">${escapeHtml(post.createdAt || '방금 전')}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${escapeHtml(post.content)}</p>
+          <div class="flex justify-end">
+            <button data-heart-id="${post.id}" class="heart-praise-btn px-3 py-1 rounded-full border text-xs font-bold transition ${
+              isLiked
+                ? 'bg-mutedrose-100 border-mutedrose-200 text-mutedrose-600'
+                : 'bg-white hover:bg-stonebg-100 border-stonebg-200 text-slate-700'
+            }">
+              ${isLiked ? '💖 공감 취소' : '🤍 공감'} <span class="heart-count">${Math.max(0, Number(post.hearts || 0))}</span>
+            </button>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      document.querySelectorAll('.heart-praise-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-heart-id');
+          const post = appState.praisePosts.find((p) => p.id === id);
+          if (!post) return;
+
+          const alreadyLiked = appState.likedPostIds.includes(id);
+          if (alreadyLiked) {
+            appState.likedPostIds = appState.likedPostIds.filter((x) => x !== id);
+            post.hearts = Math.max(0, Number(post.hearts || 0) - 1);
+            showToast('공감을 취소했어요.');
+          } else {
+            appState.likedPostIds.push(id);
+            post.hearts = Number(post.hearts || 0) + 1;
+            showToast('공감을 표시했어요! (한 번 더 누르면 취소됩니다)');
+          }
+
+          saveLocalState();
+          renderPraisePosts();
+          playTone('pop');
+
+          if (dbRef && publicPraiseCol) {
+            try {
+              await dbRef.fb.setDoc(dbRef.fb.doc(publicPraiseCol, post.id), post, { merge: true });
+            } catch (e) {}
+          }
+        });
+      });
+    }
+
+    function renderTeacherDashboard() { /* 교사 기능은 teacher.html에서 관리합니다. */ }
+
+    /**
+     * =========================================================================
+     * 6. 탭 전환 및 이벤트 바인딩
+     * =========================================================================
+     */
+    function switchMainTab(tabName) {
+      appState.activeTab = tabName;
+      saveLocalState();
+
+      document.querySelectorAll('.main-tab-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-tab') === tabName;
+        btn.className = active
+          ? 'main-tab-btn active py-2.5 px-2 rounded-xl bg-white text-coral-600 font-black text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 transition'
+          : 'main-tab-btn py-2.5 px-2 rounded-xl text-slate-600 hover:text-coral-600 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition';
+      });
+
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`tab-panel-${tabName}`).classList.remove('hidden');
+
+      if (tabName === 'hall') renderHallOfFame();
+      else if (tabName === 'praise') renderPraisePosts();
+      else if (tabName === 'teacher') renderTeacherDashboard();
+      else if (tabName === 'solve') renderQuizQuestion();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    async function initApp() {
+      loadLocalState();
+      updateUserHeaderUI();
+      updateEmpathyDisplay();
+      renderAvatarUI();
+      renderMatchedBuddyUI();
+      renderTeacherNotice();
+      renderQuizQuestion();
+      renderHallOfFame();
+      renderPraisePosts();
+      switchMainTab(['solve','hall','praise'].includes(appState.activeTab) ? appState.activeTab : 'solve');
+      await initSupabaseIfAvailable();
+      // '서여진 기본' 버튼 클릭 시 서여진 캐릭터 이미지 즉시 자동 등록
+      document.getElementById('select-seoyeojin-btn').addEventListener('click', () => {
+        appState.avatarMode = 'seoyeojin';
+        appState.customAvatarDataUrl = '';
+        saveLocalState();
+        renderAvatarUI();
+        playTone('pop');
+        document.getElementById('character-mood-badge').textContent = '서여진 기본 등록';
+        document.getElementById('character-speech').textContent =
+          '"서여진 기본 캐릭터가 바로 적용되었어! 친구들과 다름을 존중하며 즐겁게 활동해 보자 😊"';
+        showToast('서여진 캐릭터 이미지가 기본으로 자동 등록되었어요!');
+      });
+
+      // 계정 모달 열기/닫기/저장
+      const accModal = document.getElementById('account-modal');
+      document.getElementById('open-account-modal-btn').addEventListener('click', () => {
+        updateUserHeaderUI();
+        accModal.classList.remove('hidden');
+        accModal.classList.add('flex');
+      });
+      document.getElementById('close-account-btn').addEventListener('click', () => {
+        accModal.classList.add('hidden');
+        accModal.classList.remove('flex');
+      });
+      document.getElementById('modal-random-nick-btn').addEventListener('click', () => {
+        document.getElementById('modal-nick-input').value = generateRandomFourCharNickname();
+      });
+      document.getElementById('modal-save-account-btn').addEventListener('click', async () => {
+        const ok = await applyNicknameAndPin(
+          document.getElementById('modal-nick-input').value,
+          document.getElementById('modal-pin-input').value
+        );
+        if (ok) {
+          accModal.classList.add('hidden');
+          accModal.classList.remove('flex');
+        }
+      });
+
+      // 캐릭터 선택: 서여진 기본 vs 내 사진 업로드
+      document.getElementById('select-seoyeojin-btn').addEventListener('click', () => {
+        appState.avatarMode = 'seoyeojin';
+        saveLocalState();
+        renderAvatarUI();
+        playTone('pop');
+        showToast('서여진 기본 캐릭터로 설정했어요!');
+      });
+
+      document.getElementById('custom-photo-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          appState.avatarMode = 'custom';
+          appState.customAvatarDataUrl = String(reader.result || '');
+          saveLocalState();
+          renderAvatarUI();
+          playTone('match');
+          showToast('본인 사진이 프로필에 적용되었어요!');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // 캐릭터 콕 누르기 & 동시 접속 친구 무작위 배정
+      document.getElementById('character-poke-btn').addEventListener('click', () => {
+        playTone('pop');
+        spawnFloatingEmojis(['🌸', '💖'], 4);
+        document.getElementById('character-speech').textContent =
+          '"서로 다른 성격을 인정하고 존중할 때, 우리 모임 모두가 더 반짝여요 😊"';
+      });
+
+      document.getElementById('assign-buddy-btn').addEventListener('click', assignRandomBuddy);
+
+      // 사운드 토글
+      function toggleSound() {
+        appState.soundEnabled = !appState.soundEnabled;
+        saveLocalState();
+        const on = appState.soundEnabled;
+        document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+        document.getElementById('sound-label').textContent = on ? '효과음 ON' : '효과음 OFF';
+        document.getElementById('sound-toggle-mobile').textContent = `${on ? '🔊' : '🔇'} ${on ? '소리 ON' : '소리 OFF'}`;
+        showToast(on ? '효과음을 켰어요!' : '효과음을 껐어요.');
+      }
+      document.getElementById('sound-toggle-desktop').addEventListener('click', toggleSound);
+      document.getElementById('sound-toggle-mobile').addEventListener('click', toggleSound);
+
+      // 메인 4탭 전환
+      document.querySelectorAll('.main-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          playTone('pop');
+          switchMainTab(btn.getAttribute('data-tab'));
+        });
+      });
+
+      // 퀴즈 버튼들
+      document.getElementById('next-question-btn').addEventListener('click', () => {
+        playTone('pop');
+        appState.currentIndex += 1;
+        saveLocalState();
+        renderQuizQuestion();
+      });
+
+      document.getElementById('retry-quiz-btn').addEventListener('click', () => {
+        playTone('pop');
+        appState.currentIndex = 0;
+        appState.answers = {};
+        appState.selectedStyles = [];
+        saveLocalState();
+        renderQuizQuestion();
+      });
+
+      document.getElementById('go-praise-from-result-btn').addEventListener('click', () => switchMainTab('praise'));
+      document.getElementById('go-hall-from-result-btn').addEventListener('click', () => switchMainTab('hall'));
+
+      // 명예의 전당 즉시 동기화
+      document.getElementById('sync-hall-now-btn').addEventListener('click', async () => {
+        await syncUserScoreToCloudAndHall();
+        playTone('match');
+        showToast('내 누적 공감점수가 명예의 전당에 반영되었어요!');
+      });
+
+      // 칭찬 & 소통 글쓰기 (안전 필터링 적용)
+      document.getElementById('praise-post-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const target = document.getElementById('praise-target-select').value;
+        const content = document.getElementById('praise-content-input').value.trim();
+        const alertEl = document.getElementById('praise-filter-alert');
+
+        if (!content) return;
+
+        const safety = checkSafetyFilter(content);
+        if (!safety.safe) {
+          alertEl.textContent = `따뜻한 소통을 위해 "${safety.blockedWord}" 같은 부정적·혐오 표현은 등록되지 않아요. 서로 존중하는 말로 다시 적어 볼까요?`;
+          alertEl.classList.remove('hidden');
+          playTone('pop');
+          return;
+        }
+
+        alertEl.classList.add('hidden');
+        const newPost = {
+          id: `p_${Date.now()}`,
+          author: appState.nickname,
+          target,
+          content,
+          hearts: 0,
+          hidden: false,
+          createdAt: '방금 전'
+        };
+
+        appState.praisePosts.unshift(newPost);
+        saveLocalState();
+        renderPraisePosts();
+        renderTeacherDashboard();
+        e.target.reset();
+
+        playTone('match');
+        spawnFloatingEmojis(['💌', '🌸', '💖'], 6);
+        await addEmpathyPoints(10);
+
+        if (dbRef && publicPraiseCol) {
+          try {
+            await dbRef.fb.setDoc(dbRef.fb.doc(publicPraiseCol, newPost.id), newPost);
+          } catch (err) {}
+        }
+        showToast('칭찬 메시지가 등록되고 +10 누적 공감점수를 얻었어요!');
+      });
+
+      // 존중 카드 모달
+      const missionModal = document.getElementById('mission-modal');
+      const missionCardInner = document.getElementById('mission-card-inner');
+      let missionRewarded = false;
+
+      function pickCard() {
+        const c = RESPECT_CARDS[Math.floor(Math.random() * RESPECT_CARDS.length)];
+        document.getElementById('mission-card-badge').textContent = c.badge;
+        document.getElementById('mission-card-title').textContent = c.title;
+        document.getElementById('mission-card-desc').textContent = c.desc;
+      }
+
+      document.getElementById('open-mission-btn').addEventListener('click', () => {
+        missionRewarded = false;
+        missionCardInner.classList.remove('rotate-y-180');
+        pickCard();
+        missionModal.classList.remove('hidden');
+        missionModal.classList.add('flex');
+        playTone('pop');
+      });
+
+      document.getElementById('mission-card-flip-area').addEventListener('click', async () => {
+        if (!missionCardInner.classList.contains('rotate-y-180')) {
+          missionCardInner.classList.add('rotate-y-180');
+          playTone('match');
+          if (!missionRewarded) {
+            missionRewarded = true;
+            await addEmpathyPoints(20);
+            showToast('존중 카드를 열었어요! +20 누적 공감점수');
+          }
+        }
+      });
+
+      document.getElementById('draw-another-mission-btn').addEventListener('click', () => {
+        missionCardInner.classList.remove('rotate-y-180');
+        setTimeout(() => {
+          pickCard();
+          missionCardInner.classList.add('rotate-y-180');
+        }, 200);
+      });
+
+      const closeMission = () => {
+        missionModal.classList.add('hidden');
+        missionModal.classList.remove('flex');
+      };
+      document.getElementById('close-mission-btn').addEventListener('click', closeMission);
+      document.getElementById('done-mission-btn').addEventListener('click', closeMission);
+
+      // 좌측 레일 모달
+      const railModal = document.getElementById('rail-info-modal');
+      const railInfo = {
+        chat: { icon: '💬', title: '소통톡', body: '칭찬 & 소통 탭에서 친구의 성격 장점을 따뜻하게 응원해 보세요.' },
+        explore: { icon: '🌟', title: '다름탐험', body: '계획형, 공감형, 분석형, 탐험형 성향은 각자 다른 장점을 가지고 있습니다.' },
+        friends: { icon: '👯‍♀️', title: '반짝친구', body: '상단 "접속 모임 친구 무작위 배정" 버튼으로 친구와 짝을 맺어 보세요!' },
+        archive: { icon: '📦', title: '존중보관함', body: `현재 누적 공감점수는 ${appState.empathyPoints}점입니다.` },
+        profile: { icon: '🎀', title: `나의 프로필 · ${appState.nickname}`, body: '서여진 기본 캐릭터 또는 본인 사진으로 프로필을 설정할 수 있어요.' },
+        records: { icon: '📊', title: '공감기록', body: '명예의 전당에서 누적 공감점수 높은 순 랭킹을 확인할 수 있습니다.' }
+      };
+
+      const sidebar = document.getElementById('sidebar-rail');
+      const backdrop = document.getElementById('mobile-drawer-backdrop');
+      const closeDrawer = () => {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      };
+
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      });
+      backdrop.addEventListener('click', closeDrawer);
+
+      document.querySelectorAll('.rail-item').forEach((item) => {
+        item.addEventListener('click', () => {
+          closeDrawer();
+          const key = item.getAttribute('data-rail');
+          if (key === 'quiz-home') {
+            switchMainTab('solve');
+            return;
+          }
+          const info = railInfo[key];
+          if (info) {
+            document.getElementById('rail-modal-icon').textContent = info.icon;
+            document.getElementById('rail-modal-title').textContent = info.title;
+            document.getElementById('rail-modal-body').textContent = info.body;
+            railModal.classList.remove('hidden');
+            railModal.classList.add('flex');
+          }
+        });
+      });
+
+      const closeRail = () => {
+        railModal.classList.add('hidden');
+        railModal.classList.remove('flex');
+      };
+      document.getElementById('close-rail-modal-btn').addEventListener('click', closeRail);
+      document.getElementById('rail-modal-ok-btn').addEventListener('click', closeRail);
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
