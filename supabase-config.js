@@ -4,7 +4,7 @@
  * service_role / secret key는 절대로 이 파일에 넣지 마세요.
  */
 window.SUPABASE_CONFIG = {
-  url: 'https://YOUR_PROJECT_REF.supabase.co',
-  anonKey: 'YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY',
+  url: 'https://susfxvtsampovqaqdaeh.supabase.co',
+  anonKey: 'sb_publishable_SdKJ4L_jxXVNXxqdz9hZuA_ak7Phb_S',
   classCode: 'CLASS-01'
 };

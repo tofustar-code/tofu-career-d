@@ -887,7 +887,7 @@
           sessionData = { session: data.session };
         }
         supabaseStudentId = sessionData.session.user.id;
-        const { error: profileError } = await supabaseClient.from('students').upsert({
+        const { error: profileError } = await supabaseClient.from('respect_students').upsert({
           id: supabaseStudentId,
           nickname: appState.nickname,
           class_code: cfg.classCode || 'CLASS-01',
@@ -910,7 +910,7 @@
 
     async function saveAnswerToSupabase(record) {
       if (!supabaseReady || !supabaseClient || !supabaseStudentId) { record.cloudPending = true; saveLocalState(); return; }
-      const { error } = await supabaseClient.from('quiz_answers').insert({
+      const { error } = await supabaseClient.from('respect_quiz_answers').insert({
         student_id: supabaseStudentId,
         local_record_id: record.id,
         question_id: String(record.questionId),
@@ -928,7 +928,7 @@
 
     async function saveRoundToSupabase(round) {
       if (!supabaseReady || !supabaseClient || !supabaseStudentId) { round.cloudPending = true; saveLocalState(); return; }
-      const { error } = await supabaseClient.from('quiz_rounds').upsert({
+      const { error } = await supabaseClient.from('respect_quiz_rounds').upsert({
         student_id: supabaseStudentId,
         round_key: round.roundKey,
         score: round.score,
@@ -944,7 +944,7 @@
 
     async function syncPendingRecordsToSupabase() {
       if (!supabaseReady || !supabaseClient || !supabaseStudentId) return;
-      const { error: profileError } = await supabaseClient.from('students').upsert({
+      const { error: profileError } = await supabaseClient.from('respect_students').upsert({
         id: supabaseStudentId, nickname: appState.nickname,
         class_code: (window.SUPABASE_CONFIG || {}).classCode || 'CLASS-01',
         empathy_points: Number(appState.empathyPoints || 0),
@@ -992,7 +992,7 @@
       renderHallOfFame();
       renderTeacherDashboard();
       if (supabaseReady && supabaseClient && supabaseStudentId) {
-        const { error } = await supabaseClient.from('students').upsert({
+        const { error } = await supabaseClient.from('respect_students').upsert({
           id: supabaseStudentId, nickname: appState.nickname,
           class_code: (window.SUPABASE_CONFIG || {}).classCode || 'CLASS-01',
           empathy_points: Number(appState.empathyPoints || 0),
@@ -1075,7 +1075,7 @@
       updateUserHeaderUI();
       updateEmpathyDisplay();
       if (supabaseReady && supabaseClient && supabaseStudentId) {
-        const { error } = await supabaseClient.from('students').upsert({
+        const { error } = await supabaseClient.from('respect_students').upsert({
           id: supabaseStudentId, nickname: appState.nickname,
           class_code: (window.SUPABASE_CONFIG || {}).classCode || 'CLASS-01',
           empathy_points: Number(appState.empathyPoints || 0),
